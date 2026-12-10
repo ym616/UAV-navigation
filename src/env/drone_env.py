@@ -435,7 +435,7 @@ class DroneEnv(gym.Env):
         # Progress toward the active waypoint (measured before advancing index)
         new_dist_wp = float(np.hypot(wp_x - self.x, wp_y - self.y))
         progress = prev_dist_wp - new_dist_wp
-        reward = 0.08 * progress - 0.25 * step_soc_pct - 0.02
+        reward = 0.08 * progress - 0.85 * step_soc_pct - 0.02
 
         if self._advance_waypoint_if_reached():
             reward += 0.5

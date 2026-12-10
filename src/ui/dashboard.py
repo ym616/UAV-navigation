@@ -323,8 +323,8 @@ class DroneDashboard:
                 dir_y=float(dy),
                 spin=1.0 if (dx >= 0) else -1.0,
             )
-            self.env._update_wind_prediction(force_reset=False)
-            self.env.replan()
+            self.env._update_wind_prediction(force_reset=True)
+            self.env.replan(force=True)
             self.status_banner = f"Storm gust injected at ({sx}, {sy}) — rerouting!"
             self.dragging_gust = False
             self.gust_drag_start = None
@@ -339,6 +339,31 @@ class DroneDashboard:
             if event.type == pygame.QUIT:
                 self.running = False
                 return
+
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_SPACE:
+                    if self.env.status != "running" and not self.playing:
+                        self._reset_simulation(keep_gusts=True)
+                    self.playing = not self.playing
+                    self.btn_play_pause.set_text("Pause" if self.playing else "Play")
+                elif event.key == pygame.K_r:
+                    self._reset_simulation(keep_gusts=True)
+                    self.playing = True
+                    self.btn_play_pause.set_text("Pause")
+                    self.status_banner = "Simulation reset to Launch Pad"
+                elif event.key == pygame.K_s:
+                    self.playing = False
+                    self.btn_play_pause.set_text("Play")
+                    self._step_simulation()
+                elif event.key == pygame.K_1:
+                    self.active_tool = TOOL_MOVE_PINS
+                    self._sync_tool_selection()
+                elif event.key == pygame.K_2:
+                    self.active_tool = TOOL_INJECT_GUST
+                    self._sync_tool_selection()
+                elif event.key == pygame.K_3:
+                    self.active_tool = TOOL_DRAW_WALL
+                    self._sync_tool_selection()
 
             # Let pygame_gui consume sidebar interactions first
             consumed = self.ui_manager.process_events(event)
@@ -484,7 +509,33 @@ class DroneDashboard:
         # Composite translucent overlays onto main screen
         self.screen.blit(self.canvas_overlay, (0, 0))
 
-        # 5. Glowing Cyan A* Path (#38BDF8)
+        # 5. Faint Dashed Pure A* Ghost Path (when in predictive mode)
+        if not self.env.pure_astar:
+            ghost_wps = self.env.planner.plan(
+                start_pos=(self.env.x, self.env.y),
+                goal_pos=self.env.goal_pos,
+                obstacles=self.env.obstacles,
+                predicted_winds=None,
+                pure_astar=True,
+            )
+            ghost_pts = [(self.env.x, self.env.y)] + list(ghost_wps)
+            if len(ghost_pts) >= 2:
+                ghost_surf = pygame.Surface((CANVAS_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA)
+                for i in range(len(ghost_pts) - 1):
+                    p1, p2 = ghost_pts[i], ghost_pts[i + 1]
+                    seg_len = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+                    if seg_len < 2.0:
+                        continue
+                    n_dashes = max(1, int(seg_len / 14.0))
+                    for d in range(0, n_dashes, 2):
+                        t0 = d / n_dashes
+                        t1 = min(1.0, (d + 1) / n_dashes)
+                        a = (int(p1[0] + (p2[0] - p1[0]) * t0), int(p1[1] + (p2[1] - p1[1]) * t0))
+                        b = (int(p1[0] + (p2[0] - p1[0]) * t1), int(p1[1] + (p2[1] - p1[1]) * t1))
+                        pygame.draw.line(ghost_surf, (148, 163, 184, 95), a, b, 1)
+                self.screen.blit(ghost_surf, (0, 0))
+
+        # 6. Glowing Cyan A* Path (#38BDF8)
         path_pts = [(self.env.x, self.env.y)] + list(self.env.waypoints[self.env.waypoint_idx :])
         if len(path_pts) >= 2:
             glow_surf = pygame.Surface((CANVAS_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA)

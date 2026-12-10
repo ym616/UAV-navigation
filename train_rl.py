@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 from stable_baselines3 import PPO
+from stable_baselines3.common.callbacks import EvalCallback
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv
 
@@ -27,6 +28,15 @@ def train_ppo(
     save_path.parent.mkdir(parents=True, exist_ok=True)
 
     vec_env = DummyVecEnv([make_env for _ in range(4)])
+    eval_env = DummyVecEnv([make_env])
+    eval_callback = EvalCallback(
+        eval_env,
+        best_model_save_path=str(save_path.parent),
+        eval_freq=max(5000, timesteps // 10),
+        n_eval_episodes=5,
+        deterministic=True,
+        verbose=1,
+    )
 
     model = PPO(
         policy="MlpPolicy",
@@ -46,9 +56,10 @@ def train_ppo(
     )
 
     print(f"[TrainRL] Training PPO for {timesteps:,} timesteps on DroneEnv...")
-    model.learn(total_timesteps=timesteps, progress_bar=False)
+    model.learn(total_timesteps=timesteps, callback=eval_callback, progress_bar=False)
     model.save(str(save_path))
     print(f"[TrainRL] Saved PPO weights -> {save_path}")
+    eval_env.close()
     vec_env.close()
     return save_path
 

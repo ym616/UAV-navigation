@@ -106,6 +106,10 @@ class DroneController:
         if dist > 1e-4:
             ux, uy = rel_x / dist, rel_y / dist
             desired_speed = min(CRUISE_SPEED, 2.5 * dist)
+            # If a tailwind is already pushing the drone faster than cruise toward the waypoint, coast instead of braking
+            v_along = vx * ux + vy * uy
+            if dist > 45.0 and v_along > desired_speed:
+                desired_speed = min(v_along, CRUISE_SPEED * 1.45)
             v_des_x = ux * desired_speed
             v_des_y = uy * desired_speed
         else:
