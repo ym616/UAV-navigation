@@ -6,15 +6,17 @@ from typing import Tuple
 
 import numpy as np
 
-DRONE_MASS: float = 1.0
-MAX_THRUST: float = 280.0
-DRAG_COEFF: float = 0.0055
+# Tuned to the redesigned Duke CPSL Holybro X500 V2 X4:
+# 3112 motors, 60A AIO ESCs, internal Pixhawk 6X, top-mounted Intel NUC, TI mm-wave radar
+DRONE_MASS: float = 2.2
+MAX_THRUST: float = 340.0
+DRAG_COEFF: float = 0.0062
 
-P_HOVER: float = 80.0
-K_THRUST_POWER: float = 1.15
-K_QUAD_POWER: float = 0.0042
+P_HOVER: float = 180.0
+K_THRUST_POWER: float = 1.10
+K_QUAD_POWER: float = 0.0038
 
-BATTERY_CAPACITY_J: float = 5200.0
+BATTERY_CAPACITY_J: float = 9500.0
 CRUISE_SPEED: float = 125.0
 SIM_DT: float = 0.1
 GOAL_RADIUS: float = 22.0
