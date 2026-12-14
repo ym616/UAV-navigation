@@ -1,5 +1,11 @@
 # 2D Gust-Aware Drone Battery Planner
 
+AI policy: I used Google Antigravity (Hydrogen 4) to help me with ALL of the Pygame codebase and background with the physics.
+I modified RL (deep learning) from a youtube video I found online: https://www.youtube.com/watch?v=Aut32pR5PQA
+I modified A* from another YT video: https://www.youtube.com/watch?v=m8u533opxpM
+
+
+
 A 2D drone trajectory planner and flight simulator that combines **energy-weighted A\***, a **PyTorch spatiotemporal wind predictor**, and **PPO reinforcement learning** inside an interactive Pygame dashboard.
 
 The idea is simple: instead of flying the shortest geometric line straight into a headwind or storm gust, the drone forecasts where the wind is moving, plans a route that minimizes battery burn, and uses a local controller to ride tailwinds and cancel crosswind drag.
