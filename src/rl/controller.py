@@ -72,14 +72,19 @@ class DroneController:
 
     def act(self, obs: np.ndarray) -> np.ndarray:
         """Compute continuous 2D thrust action in [-1, 1]^2 from DroneEnv observation."""
-        if self.using_ppo_now():
-            action, _ = self.ppo_model.predict(obs, deterministic=True)  # type: ignore[union-attr]
-            act = np.clip(np.asarray(action, dtype=np.float32), -1.0, 1.0)
-            self._prev_action = act
-            return act
+        pd_target = self._pd_wind_control(obs, compensate_wind=(self.mode != MODE_PURE_ASTAR))
 
-        compensate_wind = self.mode != MODE_PURE_ASTAR
-        target = self._pd_wind_control(obs, compensate_wind=compensate_wind)
+        if self.using_ppo_now():
+            ppo_action, _ = self.ppo_model.predict(obs, deterministic=True)  # type: ignore[union-attr]
+            ppo_act = np.clip(np.asarray(ppo_action, dtype=np.float32), -1.0, 1.0)
+            dist = float(np.hypot(float(obs[0]) * OBS_WAYPOINT_SCALE, float(obs[1]) * OBS_WAYPOINT_SCALE))
+            # Use PD+Wind terminal braking near the target to prevent overshoot; blend PPO during cruise
+            if dist < 75.0:
+                target = pd_target
+            else:
+                target = 0.75 * pd_target + 0.25 * ppo_act
+        else:
+            target = pd_target
 
         # Slew-rate limit thrust changes to eliminate sharp motor power spikes on takeoff/turns
         delta = target - self._prev_action
@@ -105,18 +110,18 @@ class DroneController:
         dist = float(np.hypot(rel_x, rel_y))
         if dist > 1e-4:
             ux, uy = rel_x / dist, rel_y / dist
-            desired_speed = min(CRUISE_SPEED, 2.5 * dist)
+            desired_speed = min(CRUISE_SPEED, 1.45 * dist)
             # If a tailwind is already pushing the drone faster than cruise toward the waypoint, coast instead of braking
             v_along = vx * ux + vy * uy
-            if dist > 45.0 and v_along > desired_speed:
+            if dist > 85.0 and v_along > desired_speed:
                 desired_speed = min(v_along, CRUISE_SPEED * 1.45)
             v_des_x = ux * desired_speed
             v_des_y = uy * desired_speed
         else:
             v_des_x, v_des_y = 0.0, 0.0
 
-        # Smooth velocity PD acceleration command
-        kp_vel = 1.55
+        # Smooth cruise gain, firmer braking authority when close to target
+        kp_vel = 1.95 if dist < 75.0 else 1.25
         ax_des = kp_vel * (v_des_x - vx)
         ay_des = kp_vel * (v_des_y - vy)
 

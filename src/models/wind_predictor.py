@@ -1,4 +1,4 @@
-"""Lightweight PyTorch spatiotemporal wind predictor (1D-CNN + 2D-CNN)."""
+"""Small 2D CNN that predicts the next 3 wind grids from the last 5."""
 
 from __future__ import annotations
 

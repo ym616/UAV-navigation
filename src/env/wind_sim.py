@@ -187,39 +187,35 @@ class WindField:
         x_arr = np.asarray(x, dtype=np.float32)
         y_arr = np.asarray(y, dtype=np.float32)
 
-        # Baseline laminar flow + gentle large-scale wave
+        # Baseline laminar breeze + slow large-scale wave so the map isn't dead flat
         wx = np.full_like(x_arr, self.base_flow[0], dtype=np.float32)
         wy = np.full_like(y_arr, self.base_flow[1], dtype=np.float32)
         wx = wx + 10.0 * np.sin(y_arr / 170.0 + 0.35 * t)
         wy = wy + 7.0 * np.cos(x_arr / 210.0 - 0.25 * t)
 
-        # Moving sinusoidal vortices
+        # Moving sinusoidal vortices (tangential swirl with Gaussian radial falloff)
         for v in self.vortices:
             cx, cy = v.center_at(t)
             dx = x_arr - cx
             dy = y_arr - cy
             r2 = dx * dx + dy * dy
             sigma2 = v.sigma * v.sigma
-            # Smooth Lamb-Oseen-like radial envelope peaking away from center
             envelope = np.exp(-r2 / (2.0 * sigma2))
             scale = v.strength * v.spin * envelope / (v.sigma * 0.55)
-            # Tangential vector (-dy, dx)
+            # Rotate (dx, dy) by 90 deg -> (-dy, dx) for swirl
             wx = wx - scale * dy
             wy = wy + scale * dx
 
-        # User-injected circular storm gusts
+        # User-injected circular storm gusts (swirl + optional directional jet)
         for g in self.gusts:
-            # Skip if future time_offset exceeds ttl
             if g.ttl is not None and (g.age + (t - self.time)) > g.ttl:
                 continue
             dx = x_arr - g.x
             dy = y_arr - g.y
             r2 = dx * dx + dy * dy
             rad = max(g.radius, 1.0)
-            # Gaussian core inside gust radius
             sigma = rad * 0.52
             env = np.exp(-r2 / (2.0 * sigma * sigma))
-            # Pulsing modulation for dynamic storm feel
             pulse = 1.0 + 0.12 * np.sin(3.5 * t + g.age)
             swirl_scale = (g.strength * 0.85) * g.spin * pulse * env / max(sigma, 1.0)
             wx = wx - swirl_scale * dy + (g.strength * 0.65) * g.dir_x * env * pulse
